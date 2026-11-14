@@ -50,7 +50,8 @@ with open(os.environ['XE_TEST_LOG'], 'a') as log: log.write(name + ' ' + repr(ar
 if name == 'sw_vers': print(os.environ['XE_TEST_OS'])
 elif name == 'kmutil':
     if os.environ['XE_TEST_FAIL'] == '1': sys.exit(27)
-    Path(args[args.index('-A') + 1]).write_text('rebuilt')
+    if args[0] == 'inspect': print('auxiliary kext collection at fixture:')
+    else: Path(args[args.index('-A') + 1]).write_text('rebuilt')
 elif name == 'pkgutil' and args[0] == '--pkg-info':
     sys.exit(0 if args[1] in ['org.b00t0x.WhateverXe.Common', 'org.b00t0x.WhateverXe.Tahoe', 'org.b00t0x.WhateverXe.AutoGraphics'] else 1)
 ''')

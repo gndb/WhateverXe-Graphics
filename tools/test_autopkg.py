@@ -103,7 +103,8 @@ elif name == 'ditto':
     sys.exit(subprocess.call(['/usr/bin/ditto', *args]))
 elif name == 'kmutil':
     if failure == 'aux-failed': sys.exit(27)
-    if failure != 'missing-kc': Path(args[args.index('-A') + 1]).write_bytes(b'new-kc')
+    if args[0] == 'inspect': print('auxiliary kext collection at fixture:')
+    elif failure != 'missing-kc': Path(args[args.index('-A') + 1]).write_bytes(b'new-kc')
 else: sys.exit(99)
 ''')
             mock.chmod(0o755)
@@ -138,7 +139,7 @@ else: sys.exit(99)
             copied = [x for x in calls if x[0] == 'ditto']
             if failure == 'success':
                 assert all(r.returncode == 0 for r in results), (version, results[-1].stderr)
-                assert len(kmutil) == 1 and kc.read_bytes() == b'new-kc'
+                assert [x[1][0] for x in kmutil] == ['inspect', 'create'] and kc.read_bytes() == b'new-kc'
                 actual = {r: p for r, p in files_at(root).items() if r.startswith(('Library/Extensions/', 'Library/GPUBundles/'))}
                 check_files(actual, manifest['systems'][selected])
                 check_servicing_files(actual, selected)
