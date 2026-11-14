@@ -6,6 +6,26 @@ update_auxkc() {
     /bin/mkdir -p /Library/KernelCollections
     work=$(/usr/bin/mktemp -d /Library/KernelCollections/.WhateverXe.XXXXXX)
     trap "/bin/rm -rf -- '$work'" EXIT
+    # Do not turn a changed inspection format into an empty member list. Only
+    # the observed table header, blank lines and three-field member rows (with
+    # an optional trailing tab) are accepted inside the auxiliary section.
+    local parser='
+        /^auxiliary kext collection at / {
+            if (found) exit 2
+            auxiliary=1; found=1; next
+        }
+        /^(boot|system) kernel collection at / { auxiliary=0; next }
+        !auxiliary { next }
+        /^[[:space:]]*$/ { next }
+        $0 == "Extension Information:" { next }
+        {
+            if ((NF != 3 && !(NF == 4 && $4 == "")) ||
+                $1 !~ /^[A-Za-z0-9_.-]+$/ || $2 !~ /^[A-Za-z0-9.+_-]+$/ ||
+                $3 !~ /^\/.*\.kext$/ || $3 ~ /(^|\/)\.\.?(\/|$)/ || $3 ~ /\/\//) exit 2
+            print $1 "\t" $2 "\t" $3
+        }
+        END { if (!found) exit 3 }
+    '
     # A collection can also contain registered bundles outside the local root,
     # for example Apple device support under /Library/Apple/System/Library.
     # Keep those explicit inputs rather than silently dropping them on upgrade.
@@ -16,15 +36,9 @@ update_auxkc() {
             -B /System/Library/KernelCollections/BootKernelExtensions.kc \
             -S /System/Library/KernelCollections/SystemKernelExtensions.kc \
             -V release --no-variant-extension --show-extension-info > "$work/before.txt"
-        /usr/bin/awk -F '\t' '
-            /^auxiliary kext collection at / { auxiliary=1; found=1; next }
-            /^(boot|system) kernel collection at / { auxiliary=0 }
-            auxiliary && index($0, "\t") {
-                if (NF < 3 || $1 == "" || $2 == "" || $3 == "") exit 2
-                if (index($3, "/Library/Extensions/") != 1) print $1 "\t" $2 "\t" $3
-            }
-            END { if (!found) exit 3 }
-        ' "$work/before.txt" > "$work/preserved.tsv"
+        /usr/bin/awk -F '\t' "$parser" "$work/before.txt" > "$work/before.tsv"
+        /usr/bin/awk -F '\t' 'index($3, "/Library/Extensions/") != 1' \
+            "$work/before.tsv" > "$work/preserved.tsv"
     fi
     local args=(create -n aux -x -z -V release -r /Library/Extensions)
     if [ "$major" -ge 13 ]; then args+=(--allow-missing-kdk); fi
@@ -61,14 +75,13 @@ update_auxkc() {
             -B /System/Library/KernelCollections/BootKernelExtensions.kc \
             -S /System/Library/KernelCollections/SystemKernelExtensions.kc \
             -V release --no-variant-extension --show-extension-info > "$work/after.txt"
+        /usr/bin/awk -F '\t' "$parser" "$work/after.txt" > "$work/after.tsv"
         while IFS=$'\t' read -r identifier version member_path; do
             [ -n "$identifier" ] || continue
             /usr/bin/awk -F '\t' -v expected_id="$identifier" -v expected_version="$version" '
-                /^auxiliary kext collection at / { auxiliary=1; next }
-                /^(boot|system) kernel collection at / { auxiliary=0 }
-                auxiliary && $1 == expected_id && $2 == expected_version { found=1 }
+                $1 == expected_id && $2 == expected_version { found=1 }
                 END { exit !found }
-            ' "$work/after.txt" || {
+            ' "$work/after.tsv" || {
                 echo "Candidate AuxKC omits existing member: $identifier $version" >&2
                 return 1
             }

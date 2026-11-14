@@ -23,8 +23,13 @@ CASES = (
     'relative-path', 'missing-bundle', 'create-failed', 'create-no-file',
     'after-inspect-failed', 'candidate-missing', 'candidate-wrong-version',
     'candidate-substring', 'candidate-in-boot-only',
+    'table-header-and-blank-lines', 'before-space-member', 'before-unknown-line',
+    'before-extra-field', 'before-duplicate-section', 'before-parent-path',
+    'before-double-slash-path', 'before-missing-path', 'after-space-member',
+    'after-extra-field', 'after-duplicate-section', 'after-format-missing',
 )
-SUCCESS = {'preserve', 'big-sur', 'duplicate-path', 'no-existing-kc', 'empty-existing'}
+SUCCESS = {'preserve', 'big-sur', 'duplicate-path', 'no-existing-kc', 'empty-existing',
+           'table-header-and-blank-lines'}
 
 MOCK = r'''import json, os, sys
 from pathlib import Path
@@ -49,21 +54,40 @@ if not before and case == 'after-inspect-failed': sys.exit(29)
 external = os.environ['XE_TEST_EXTERNAL']
 local = os.environ['XE_TEST_LOCAL']
 print('boot kernel collection at fixture:')
-if before and case == 'before-format-missing': sys.exit(0)
+if (before and case == 'before-format-missing') or (not before and case == 'after-format-missing'): sys.exit(0)
 if not before and case == 'candidate-in-boot-only':
     print('org.example.DeviceSupport\t4.0\t' + external + '\t')
 print('system kernel collection at fixture:')
 print('auxiliary kext collection at fixture:')
+if case == 'table-header-and-blank-lines':
+    print('Extension Information:')
+    print('')
+    print('   ')
 print('org.example.Local\t1.0\t' + local + '\t')
 if before and case == 'empty-existing': sys.exit(0)
 if before and case == 'malformed-member':
     print('org.example.DeviceSupport\t\t' + external)
     sys.exit(0)
 if before and case == 'relative-path': external = 'relative/Device Support.kext'
+if before and case == 'before-parent-path': external = str(Path(local).parent) + '/../Device Support.kext'
+if before and case == 'before-double-slash-path': external = external.replace('/Apple/', '//Apple/')
+if before and case == 'before-missing-path':
+    print('org.example.DeviceSupport\t4.0\t')
+    sys.exit(0)
+if before and case == 'before-unknown-line':
+    print('unrecognized inspection text')
+    sys.exit(0)
+if (before and case == 'before-space-member') or (not before and case == 'after-space-member'):
+    print('org.example.DeviceSupport 4.0 ' + external)
+    sys.exit(0)
 if not before and case in ('candidate-missing', 'candidate-in-boot-only'): sys.exit(0)
 identifier = 'org.example.DeviceSupport.extra' if not before and case == 'candidate-substring' else 'org.example.DeviceSupport'
 version = '4.1' if not before and case == 'candidate-wrong-version' else '4.0'
 print(identifier + '\t' + version + '\t' + external + '\t')
+if (before and case == 'before-extra-field') or (not before and case == 'after-extra-field'):
+    print('org.example.Other\t1.0\t' + external + '\tunexpected')
+if (before and case == 'before-duplicate-section') or (not before and case == 'after-duplicate-section'):
+    print('auxiliary kext collection at duplicate:')
 if before and case == 'duplicate-path':
     print(identifier + '\t' + version + '\t' + external + '\t')
 '''
