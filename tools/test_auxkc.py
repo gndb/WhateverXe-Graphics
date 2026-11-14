@@ -27,6 +27,7 @@ CASES = (
     'before-extra-field', 'before-duplicate-section', 'before-parent-path',
     'before-double-slash-path', 'before-missing-path', 'after-space-member',
     'after-extra-field', 'after-duplicate-section', 'after-format-missing',
+    'candidate-numeric-version-alias',
 )
 SUCCESS = {'preserve', 'big-sur', 'duplicate-path', 'no-existing-kc', 'empty-existing',
            'table-header-and-blank-lines'}
@@ -82,7 +83,9 @@ if (before and case == 'before-space-member') or (not before and case == 'after-
     sys.exit(0)
 if not before and case in ('candidate-missing', 'candidate-in-boot-only'): sys.exit(0)
 identifier = 'org.example.DeviceSupport.extra' if not before and case == 'candidate-substring' else 'org.example.DeviceSupport'
-version = '4.1' if not before and case == 'candidate-wrong-version' else '4.0'
+version = '4.0'
+if not before and case == 'candidate-wrong-version': version = '4.1'
+if not before and case == 'candidate-numeric-version-alias': version = '4.00'
 print(identifier + '\t' + version + '\t' + external + '\t')
 if (before and case == 'before-extra-field') or (not before and case == 'after-extra-field'):
     print('org.example.Other\t1.0\t' + external + '\tunexpected')

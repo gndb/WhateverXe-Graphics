@@ -84,7 +84,8 @@ update_auxkc() {
         while IFS=$'\t' read -r identifier version member_path; do
             [ -n "$identifier" ] || continue
             /usr/bin/awk -F '\t' -v expected_id="$identifier" -v expected_version="$version" '
-                $1 == expected_id && $2 == expected_version { found=1 }
+                ("id:" $1) == ("id:" expected_id) &&
+                ("version:" $2) == ("version:" expected_version) { found=1 }
                 END { exit !found }
             ' "$work/after.tsv" || {
                 echo "Candidate AuxKC omits existing member: $identifier $version" >&2
